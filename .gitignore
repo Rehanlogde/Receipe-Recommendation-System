@@ -28,3 +28,27 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+### Python / FastAPI Backend ###
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.env
+backend/.env
+backend/*.db
+*.sqlite3
+.pytest_cache/
+
+# Flutter generated files
+.dart_tool/
+.flutter-plugins-dependencies
+build/
+
+# IDE local settings
+.idea/
+*.iml
+
+# Local logs
+flutter_error.txt

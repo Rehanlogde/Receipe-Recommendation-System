@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:recipe_app/app/router.dart';
 import 'package:recipe_app/core/constants/app_colors.dart';
@@ -17,19 +18,25 @@ import 'package:recipe_app/widgets/error_state.dart';
 import 'package:recipe_app/widgets/loading_widget.dart';
 
 class RecipeDetailScreen extends ConsumerWidget {
-  const RecipeDetailScreen({super.key, required this.recipeId});
+  const RecipeDetailScreen({
+    super.key,
+    required this.recipeId,
+    this.initialRecipe,
+  });
 
   final String recipeId;
+  final Recipe? initialRecipe;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final recipeAsync = ref.watch(recipeByIdProvider(recipeId));
     final saved = ref.watch(favoriteProvider).contains(recipeId);
     final l10n = context.l10n;
+    final resolvedRecipe = recipeAsync.asData?.value ?? initialRecipe;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.recipeDetails),
+        title: Text(resolvedRecipe?.title ?? l10n.recipeDetails),
         actions: [
           IconButton(
             tooltip: saved ? l10n.removeFromFavorites : l10n.addToFavorites,
@@ -42,30 +49,38 @@ class RecipeDetailScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: recipeAsync.when(
-        loading: () => const LoadingWidget(),
-        error: (error, _) => ErrorState(
-          message: error.toString(),
-          onRetry: () => ref.invalidate(recipeByIdProvider(recipeId)),
-        ),
-        data: (recipe) => _RecipeBody(recipe: recipe),
-      ),
-      bottomNavigationBar: recipeAsync.maybeWhen(
-        data: (recipe) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            child: MaxWidth(
-              child: AppButton(
-                label: l10n.startCooking,
-                icon: Icons.soup_kitchen_rounded,
-                onPressed: () =>
-                    context.push('${AppRoutes.recipes}/$recipeId/cooking'),
+      body: SafeArea(
+        child: resolvedRecipe != null
+            ? _RecipeBody(recipe: resolvedRecipe)
+            : recipeAsync.when(
+                loading: () => const LoadingWidget(),
+                error: (error, _) => Center(
+                  child: SingleChildScrollView(
+                    child: ErrorState(
+                      message: error.toString(),
+                      onRetry: () =>
+                          ref.invalidate(recipeByIdProvider(recipeId)),
+                    ),
+                  ),
+                ),
+                data: (recipe) => _RecipeBody(recipe: recipe),
               ),
-            ),
-          ),
-        ),
-        orElse: () => null,
       ),
+      bottomNavigationBar: resolvedRecipe != null
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: MaxWidth(
+                  child: AppButton(
+                    label: l10n.startCooking,
+                    icon: Icons.soup_kitchen_rounded,
+                    onPressed: () =>
+                        context.push('${AppRoutes.recipes}/$recipeId/cooking'),
+                  ),
+                ),
+              ),
+            )
+          : null,
     );
   }
 }
@@ -144,6 +159,26 @@ class _RecipeBody extends ConsumerWidget {
                 icon: Icons.bar_chart_rounded,
                 label: recipe.difficulty,
               ),
+              _InfoChip(
+                icon: Icons.eco_outlined,
+                label: recipe.dietType == 'non_veg' ? 'Non-Veg' : 'Veg',
+                backgroundColor: recipe.dietType == 'non_veg'
+                    ? Colors.red.shade50
+                    : Colors.green.shade50,
+                textColor: recipe.dietType == 'non_veg'
+                    ? Colors.red.shade800
+                    : Colors.green.shade800,
+                iconColor: recipe.dietType == 'non_veg'
+                    ? Colors.red.shade700
+                    : Colors.green.shade700,
+              ),
+              if (recipe.ageGroup.isNotEmpty &&
+                  recipe.ageGroup.toLowerCase() != 'all')
+                _InfoChip(
+                  icon: Icons.groups_outlined,
+                  label:
+                      '${recipe.ageGroup[0].toUpperCase()}${recipe.ageGroup.substring(1)}',
+                ),
               if (selectedIngredients.isNotEmpty)
                 _InfoChip(
                   icon: matchInfo.isComplete
@@ -347,15 +382,22 @@ class _RecipeBody extends ConsumerWidget {
               return Card(
                 child: InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Opening video: ${video.title}',
-                          maxLines: 2,
-                        ),
-                      ),
+                  onTap: () async {
+                    final uri = Uri.parse(video.resolvedUrl);
+                    final launched = await launchUrl(
+                      uri,
+                      mode: LaunchMode.externalApplication,
                     );
+                    if (!launched && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Could not open video link: ${video.resolvedUrl}',
+                            maxLines: 2,
+                          ),
+                        ),
+                      );
+                    }
                   },
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -394,7 +436,9 @@ class _RecipeBody extends ConsumerWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                video.channelName ?? 'Recipe tutorial',
+                                video.isSearchFallback
+                                    ? 'Search recipe video on YouTube'
+                                    : (video.channelName ?? 'Recipe tutorial'),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: AppColors.textSecondary,
                                 ),

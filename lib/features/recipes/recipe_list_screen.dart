@@ -27,6 +27,8 @@ class RecipeListScreen extends ConsumerStatefulWidget {
 class _RecipeListScreenState extends ConsumerState<RecipeListScreen> {
   String _selectedCategory = 'All';
   String _selectedDifficulty = 'All';
+  String _selectedDiet = 'All'; // 'All', 'veg', 'non_veg'
+  String _selectedAgeGroup = 'All'; // 'All', 'child', 'adult', 'senior'
   int _maxCookTime = 0; // 0 means any
   String _sortBy = 'match'; // 'match', 'quickest', 'missing'
   String _searchQuery = '';
@@ -34,6 +36,17 @@ class _RecipeListScreenState extends ConsumerState<RecipeListScreen> {
 
   static const _categories = ['All', 'Breakfast', 'Lunch', 'Dinner', 'Soup'];
   static const _difficulties = ['All', 'Easy', 'Medium', 'Hard'];
+  static const _dietOptions = [
+    ('All', 'Diet'),
+    ('veg', 'Veg'),
+    ('non_veg', 'Non-Veg'),
+  ];
+  static const _ageOptions = [
+    ('All', 'Age'),
+    ('child', 'Child'),
+    ('adult', 'Adult'),
+    ('senior', 'Senior'),
+  ];
 
   @override
   void dispose() {
@@ -222,6 +235,120 @@ class _RecipeListScreenState extends ConsumerState<RecipeListScreen> {
                         ),
                         const SizedBox(width: 8),
 
+                        // Diet Filter Menu (Veg / Non-Veg)
+                        PopupMenuButton<String>(
+                          tooltip: 'Diet Type',
+                          initialValue: _selectedDiet,
+                          onSelected: (val) =>
+                              setState(() => _selectedDiet = val),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: _selectedDiet != 'All'
+                                    ? AppColors.primary
+                                    : AppColors.outline,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.eco_outlined,
+                                  size: 16,
+                                  color: _selectedDiet == 'non_veg'
+                                      ? Colors.red.shade700
+                                      : _selectedDiet == 'veg'
+                                          ? Colors.green.shade700
+                                          : AppColors.primary,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  _dietLabel(),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.arrow_drop_down_rounded,
+                                  size: 18,
+                                ),
+                              ],
+                            ),
+                          ),
+                          itemBuilder: (context) => [
+                            for (final option in _dietOptions)
+                              PopupMenuItem(
+                                value: option.$1,
+                                child: Text(
+                                  option.$1 == 'All' ? l10n.filterAll : option.$2,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(width: 8),
+
+                        // Age-Group Filter Menu (Child / Adult / Senior)
+                        PopupMenuButton<String>(
+                          tooltip: 'Age Group',
+                          initialValue: _selectedAgeGroup,
+                          onSelected: (val) =>
+                              setState(() => _selectedAgeGroup = val),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: _selectedAgeGroup != 'All'
+                                    ? AppColors.primary
+                                    : AppColors.outline,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.groups_outlined,
+                                  size: 16,
+                                  color: AppColors.primary,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  _ageLabel(),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.arrow_drop_down_rounded,
+                                  size: 18,
+                                ),
+                              ],
+                            ),
+                          ),
+                          itemBuilder: (context) => [
+                            for (final option in _ageOptions)
+                              PopupMenuItem(
+                                value: option.$1,
+                                child: Text(
+                                  option.$1 == 'All' ? l10n.filterAll : option.$2,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(width: 8),
+
                         // Difficulty Filter Menu
                         PopupMenuButton<String>(
                           tooltip: l10n.filterDifficulty,
@@ -337,6 +464,8 @@ class _RecipeListScreenState extends ConsumerState<RecipeListScreen> {
 
                         // Reset filters if active
                         if (_selectedDifficulty != 'All' ||
+                            _selectedDiet != 'All' ||
+                            _selectedAgeGroup != 'All' ||
                             _maxCookTime > 0 ||
                             _sortBy != 'match' ||
                             _selectedCategory != 'All' ||
@@ -353,6 +482,8 @@ class _RecipeListScreenState extends ConsumerState<RecipeListScreen> {
                               setState(() {
                                 _selectedCategory = 'All';
                                 _selectedDifficulty = 'All';
+                                _selectedDiet = 'All';
+                                _selectedAgeGroup = 'All';
                                 _maxCookTime = 0;
                                 _sortBy = 'match';
                                 _searchQuery = '';
@@ -450,6 +581,7 @@ class _RecipeListScreenState extends ConsumerState<RecipeListScreen> {
                                   .toggle(recipe.id),
                               onTap: () => context.push(
                                 '${AppRoutes.recipes}/${recipe.id}',
+                                extra: recipe,
                               ),
                             );
                           },
@@ -461,6 +593,30 @@ class _RecipeListScreenState extends ConsumerState<RecipeListScreen> {
         },
       ),
     );
+  }
+
+  String _dietLabel() {
+    switch (_selectedDiet) {
+      case 'veg':
+        return 'Veg';
+      case 'non_veg':
+        return 'Non-Veg';
+      default:
+        return 'Diet';
+    }
+  }
+
+  String _ageLabel() {
+    switch (_selectedAgeGroup) {
+      case 'child':
+        return 'Child';
+      case 'adult':
+        return 'Adult';
+      case 'senior':
+        return 'Senior';
+      default:
+        return 'Age';
+    }
   }
 
   String _sortByLabel(dynamic l10n) {
@@ -498,6 +654,21 @@ class _RecipeListScreenState extends ConsumerState<RecipeListScreen> {
                 r.difficulty.toLowerCase() == _selectedDifficulty.toLowerCase(),
           )
           .toList();
+    }
+
+    // Filter by Diet Type (Veg / Non-Veg)
+    if (_selectedDiet != 'All') {
+      result = result
+          .where((r) => r.dietType.toLowerCase() == _selectedDiet.toLowerCase())
+          .toList();
+    }
+
+    // Filter by Age Group (recipes tagged 'all' are suitable for every age group)
+    if (_selectedAgeGroup != 'All') {
+      result = result.where((r) {
+        final age = r.ageGroup.toLowerCase();
+        return age == _selectedAgeGroup.toLowerCase() || age == 'all';
+      }).toList();
     }
 
     // Filter by Max Cook Time

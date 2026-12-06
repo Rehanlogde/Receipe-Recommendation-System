@@ -126,6 +126,12 @@ class RecipeCard extends StatelessWidget {
                           icon: Icons.restaurant_menu_rounded,
                           label: recipe.difficulty,
                         ),
+                        _DietBadge(dietType: recipe.dietType),
+                        if (recipe.ageGroup != 'all')
+                          _Meta(
+                            icon: Icons.groups_outlined,
+                            label: _formatAgeGroup(recipe.ageGroup),
+                          ),
                         if (matchInfo != null) ...[
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -213,6 +219,48 @@ class _Meta extends StatelessWidget {
               ?.copyWith(color: AppColors.textSecondary),
         ),
       ],
+    );
+  }
+}
+
+String _formatAgeGroup(String ageGroup) {
+  if (ageGroup.isEmpty) return 'All';
+  return ageGroup[0].toUpperCase() + ageGroup.substring(1).toLowerCase();
+}
+
+class _DietBadge extends StatelessWidget {
+  const _DietBadge({required this.dietType});
+
+  final String dietType;
+
+  @override
+  Widget build(BuildContext context) {
+    final isNonVeg = dietType.toLowerCase() == 'non_veg';
+    final color = isNonVeg ? Colors.red.shade700 : Colors.green.shade700;
+    final label = isNonVeg ? 'Non-Veg' : 'Veg';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: isNonVeg ? Colors.red.shade50 : Colors.green.shade50,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.circle, size: 8, color: color),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

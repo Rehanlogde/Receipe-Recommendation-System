@@ -11,9 +11,9 @@ class CookingStep {
 
   factory CookingStep.fromJson(Map<String, dynamic> json) {
     return CookingStep(
-      order: json['order'] as int,
-      instruction: json['instruction'] as String,
-      durationMinutes: json['durationMinutes'] as int?,
+      order: (json['order'] as num?)?.toInt() ?? 1,
+      instruction: json['instruction']?.toString() ?? '',
+      durationMinutes: (json['durationMinutes'] as num?)?.toInt(),
     );
   }
 

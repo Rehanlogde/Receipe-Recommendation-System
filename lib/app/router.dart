@@ -15,6 +15,7 @@ import 'package:recipe_app/features/recipes/recipe_detail_screen.dart';
 import 'package:recipe_app/features/recipes/recipe_list_screen.dart';
 import 'package:recipe_app/features/shell/main_shell.dart';
 import 'package:recipe_app/features/splash/splash_screen.dart';
+import 'package:recipe_app/models/recipe.dart';
 import 'package:recipe_app/providers/auth_provider.dart';
 
 abstract final class AppRoutes {
@@ -142,7 +143,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '${AppRoutes.recipes}/:id',
         builder: (context, state) {
           final id = state.pathParameters['id']!;
-          return RecipeDetailScreen(recipeId: id);
+          final initialRecipe = state.extra is Recipe
+              ? state.extra as Recipe
+              : null;
+          return RecipeDetailScreen(
+            recipeId: id,
+            initialRecipe: initialRecipe,
+          );
         },
       ),
       GoRoute(

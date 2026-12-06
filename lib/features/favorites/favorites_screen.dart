@@ -50,8 +50,10 @@ class FavoritesScreen extends ConsumerWidget {
                   isFavorite: true,
                   onFavoriteToggle: () =>
                       ref.read(favoriteProvider.notifier).toggle(recipe.id),
-                  onTap: () =>
-                      context.push('${AppRoutes.recipes}/${recipe.id}'),
+                  onTap: () => context.push(
+                    '${AppRoutes.recipes}/${recipe.id}',
+                    extra: recipe,
+                  ),
                 );
               },
             ),

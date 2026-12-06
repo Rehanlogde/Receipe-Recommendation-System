@@ -270,8 +270,10 @@ class HomeScreen extends ConsumerWidget {
                         onFavoriteToggle: () => ref
                             .read(favoriteProvider.notifier)
                             .toggle(recipe.id),
-                        onTap: () =>
-                            context.push('${AppRoutes.recipes}/${recipe.id}'),
+                        onTap: () => context.push(
+                          '${AppRoutes.recipes}/${recipe.id}',
+                          extra: recipe,
+                        ),
                       ),
                       const SizedBox(height: 12),
                     ],

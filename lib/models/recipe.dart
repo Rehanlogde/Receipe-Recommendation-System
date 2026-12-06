@@ -12,6 +12,8 @@ class Recipe {
     required this.difficulty,
     required this.ingredients,
     required this.steps,
+    this.dietType = 'veg',
+    this.ageGroup = 'all',
     this.videoId,
     this.imageUrl,
   });
@@ -23,30 +25,37 @@ class Recipe {
   final int cookTimeMinutes;
   final int servings;
   final String difficulty;
+  final String dietType;
+  final String ageGroup;
   final List<RecipeIngredient> ingredients;
   final List<CookingStep> steps;
   final String? videoId;
   final String? imageUrl;
 
   factory Recipe.fromJson(Map<String, dynamic> json) {
+    final rawIngredients = json['ingredients'] as List<dynamic>? ?? const [];
+    final rawSteps = json['steps'] as List<dynamic>? ?? const [];
+
     return Recipe(
-      id: json['id'] as String,
-      title: json['title'] as String,
-      description: json['description'] as String,
-      category: json['category'] as String,
-      cookTimeMinutes: json['cookTimeMinutes'] as int,
-      servings: json['servings'] as int,
-      difficulty: json['difficulty'] as String,
-      ingredients: (json['ingredients'] as List<dynamic>)
-          .map(
-            (item) => RecipeIngredient.fromJson(item as Map<String, dynamic>),
-          )
+      id: json['id']?.toString() ?? '',
+      title: json['title']?.toString() ?? 'Untitled Recipe',
+      description: json['description']?.toString() ?? '',
+      category: json['category']?.toString() ?? 'General',
+      cookTimeMinutes: (json['cookTimeMinutes'] as num?)?.toInt() ?? 0,
+      servings: (json['servings'] as num?)?.toInt() ?? 1,
+      difficulty: json['difficulty']?.toString() ?? 'Easy',
+      dietType: json['dietType']?.toString() ?? 'veg',
+      ageGroup: json['ageGroup']?.toString() ?? 'all',
+      ingredients: rawIngredients
+          .whereType<Map<String, dynamic>>()
+          .map(RecipeIngredient.fromJson)
           .toList(),
-      steps: (json['steps'] as List<dynamic>)
-          .map((item) => CookingStep.fromJson(item as Map<String, dynamic>))
+      steps: rawSteps
+          .whereType<Map<String, dynamic>>()
+          .map(CookingStep.fromJson)
           .toList(),
-      videoId: json['videoId'] as String?,
-      imageUrl: json['imageUrl'] as String?,
+      videoId: json['videoId']?.toString(),
+      imageUrl: json['imageUrl']?.toString(),
     );
   }
 
@@ -59,6 +68,8 @@ class Recipe {
       'cookTimeMinutes': cookTimeMinutes,
       'servings': servings,
       'difficulty': difficulty,
+      'dietType': dietType,
+      'ageGroup': ageGroup,
       'ingredients': ingredients.map((item) => item.toJson()).toList(),
       'steps': steps.map((item) => item.toJson()).toList(),
       'videoId': videoId,

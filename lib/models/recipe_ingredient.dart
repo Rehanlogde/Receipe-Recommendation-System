@@ -13,10 +13,10 @@ class RecipeIngredient {
 
   factory RecipeIngredient.fromJson(Map<String, dynamic> json) {
     return RecipeIngredient(
-      ingredientId: json['ingredientId'] as String,
-      name: json['name'] as String,
-      quantity: json['quantity'] as String,
-      unit: json['unit'] as String?,
+      ingredientId: json['ingredientId']?.toString() ?? '',
+      name: json['name']?.toString() ?? '',
+      quantity: json['quantity']?.toString() ?? '',
+      unit: json['unit']?.toString(),
     );
   }
 

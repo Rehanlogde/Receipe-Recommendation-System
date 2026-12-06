@@ -85,7 +85,7 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                     title: const Text('Backend Mode'),
                     subtitle: Text(
-                      'Local Mock Services (FastAPI ready)\nTarget: ${ApiConfig.baseUrl}',
+                      'Connected to FastAPI + SQLite\nTarget: ${ApiConfig.baseUrl}',
                     ),
                   ),
                   const Divider(height: 1),

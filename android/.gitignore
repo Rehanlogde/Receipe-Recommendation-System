@@ -12,3 +12,17 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+# Flutter generated files
+.dart_tool/
+.flutter-plugins-dependencies
+build/
+
+# IDE local settings
+.idea/
+*.iml
+
+# Local logs
+flutter_error.txt
+
+# Python virtual environments
+backend/.venv/

@@ -4,10 +4,11 @@
 /// endpoints and data contracts to integrate with this Flutter frontend.
 abstract final class ApiConfig {
   /// Base URL of the backend API server.
-  /// Can be overridden during build or runtime using `--dart-define=API_BASE_URL=https://api.example.com`.
+  /// Defaults to `http://10.0.2.2:8000` for Android emulator.
+  /// Can be overridden during build or runtime using `--dart-define=API_BASE_URL=http://localhost:8000`.
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://localhost:8000',
+    defaultValue: 'http://10.0.2.2:8000',
   );
 
   /// Authentication endpoints
