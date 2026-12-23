@@ -1,55 +1,135 @@
-from urllib.parse import quote_plus
-from fastapi import HTTPException, status
+import json
+import re
+from urllib.parse import parse_qs, quote_plus, urlparse
+
+import httpx
 
 from app.db.database import db_session
 from app.schemas.video import VideoResponse
+from app.services import gemini
+from app.services.recipe_service import get_recipe_by_id
 
 
-def get_video_for_recipe(recipe_id: str) -> VideoResponse:
+def youtube_id(url: str) -> str | None:
+    parsed = urlparse(url)
+    if parsed.scheme != "https":
+        return None
+    parts = parsed.path.strip("/").split("/")
+    if parsed.hostname == "youtu.be" and len(parts) == 1:
+        value = parts[0]
+    elif parsed.hostname in ("www.youtube.com", "youtube.com", "m.youtube.com"):
+        if parsed.path == "/watch":
+            value = parse_qs(parsed.query).get("v", [""])[0]
+        elif len(parts) == 2 and parts[0] == "shorts":
+            value = parts[1]
+        else:
+            return None
+    else:
+        return None
+    return value if re.fullmatch(r"[A-Za-z0-9_-]{11}", value) else None
+
+
+def matched_tutorial(recipe):
+    candidate = gemini.generate(
+        "Search Google for a YouTube cooking tutorial for this dish. Match the dish name, main "
+        "ingredients, and method. Return the single best direct https://www.youtube.com/watch?v= link "
+        "from the results, or NONE when there is no good match. Never invent a video ID.",
+        json.dumps(
+            {
+                "dish": recipe.title,
+                "ingredients": [i.name for i in recipe.ingredients],
+                "method": [s.instruction for s in recipe.steps],
+            }
+        ),
+        search=True,
+    )
+    metadata = candidate.get("groundingMetadata") or {}
+    if not (metadata.get("groundingChunks") or metadata.get("webSearchQueries")):
+        return None
+    answer = gemini.answer_text(candidate)
+    if answer.strip().upper().rstrip(".") == "NONE":
+        return None
+    links = re.findall(r'https://[^\s<>"\])]+', answer)
+    links.extend(
+        c.get("web", {}).get("uri", "") for c in metadata.get("groundingChunks", [])
+    )
+    for url in list(dict.fromkeys(links))[:3]:
+        parsed = urlparse(url)
+        if (
+            parsed.scheme == "https"
+            and parsed.hostname == "vertexaisearch.cloud.google.com"
+            and parsed.path.startswith("/grounding-api-redirect/")
+        ):
+            redirect = httpx.get(url, follow_redirects=False, timeout=3)
+            url = redirect.headers.get("location", "")
+        video_id = youtube_id(url)
+        if not video_id:
+            continue
+        watch = f"https://www.youtube.com/watch?v={video_id}"
+        info = httpx.get(
+            "https://www.youtube.com/oembed",
+            params={"url": watch, "format": "json"},
+            timeout=4,
+        )
+        if info.status_code == 200:
+            data = info.json()
+            title_words = set(re.findall(r"\w+", str(data.get("title", "")).casefold()))
+            dish_words = set(re.findall(r"\w+", recipe.title.casefold())) - {
+                "a",
+                "and",
+                "with",
+                "the",
+                "easy",
+                "quick",
+                "recipe",
+            }
+            if title_words & dish_words and data.get("author_name"):
+                return video_id, data["title"], data["author_name"]
+    return None
+
+
+def get_video_for_recipe(recipe_id: str, *, allow_lookup: bool = True) -> VideoResponse:
+    recipe = get_recipe_by_id(recipe_id)
     with db_session() as conn:
-        recipe_row = conn.execute(
-            "SELECT id, title FROM recipes WHERE id = ?",
+        found = conn.execute(
+            "SELECT video_id, title, channel FROM tutorial_cache WHERE recipe_id = ?",
             (recipe_id,),
         ).fetchone()
-        if recipe_row is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Recipe not found: {recipe_id}",
-            )
-
-        video_row = conn.execute(
-            """
-            SELECT id, recipe_id, title, youtube_video_id, channel_name
-            FROM videos
-            WHERE recipe_id = ?
-            """,
+        saved = conn.execute(
+            "SELECT youtube_video_id, title, channel_name FROM videos "
+            "WHERE recipe_id = ? AND youtube_video_id IS NOT NULL AND youtube_video_id != ''",
             (recipe_id,),
         ).fetchone()
-
-    recipe_title = recipe_row["title"]
-
-    if video_row is not None and video_row["youtube_video_id"]:
-        yt_id = video_row["youtube_video_id"].strip()
+    if not found and allow_lookup:
+        try:
+            found = matched_tutorial(recipe)
+        except (gemini.GeminiUnavailable, httpx.HTTPError, ValueError):
+            found = None
+        if found:
+            with db_session() as conn:
+                conn.execute(
+                    "INSERT OR REPLACE INTO tutorial_cache VALUES (?, ?, ?, ?)",
+                    (recipe_id, *found),
+                )
+    found = found or saved
+    if found:
+        video_id, title, channel = found
         return VideoResponse(
-            id=video_row["id"],
+            id=recipe.videoId or f"video-{recipe_id}",
             recipeId=recipe_id,
-            title=video_row["title"],
-            youtubeVideoId=yt_id,
-            channelName=video_row["channel_name"],
-            youtubeUrl=f"https://www.youtube.com/watch?v={yt_id}",
+            title=title,
+            youtubeVideoId=video_id,
+            channelName=channel,
+            youtubeUrl=f"https://www.youtube.com/watch?v={video_id}",
             isSearchFallback=False,
         )
-
-    # Never invent YouTube video IDs: provide a deterministic YouTube search URL instead.
-    search_query = quote_plus(f"{recipe_title} recipe")
-    search_url = f"https://www.youtube.com/results?search_query={search_query}"
-
     return VideoResponse(
-        id=video_row["id"] if video_row is not None else f"video-search-{recipe_id}",
+        id=recipe.videoId or f"video-search-{recipe_id}",
         recipeId=recipe_id,
-        title=video_row["title"] if video_row is not None else f"{recipe_title} Recipe Video",
+        title=f"{recipe.title} tutorial",
         youtubeVideoId="",
         channelName="YouTube Search",
-        youtubeUrl=search_url,
+        youtubeUrl="https://www.youtube.com/results?search_query="
+        + quote_plus(recipe.title + " recipe"),
         isSearchFallback=True,
     )

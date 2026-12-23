@@ -1,3 +1,4 @@
+from typing import Literal
 from pydantic import BaseModel, Field
 
 
@@ -41,6 +42,7 @@ class RecommendRecipesRequest(BaseModel):
 
 
 class GenerateRecipeRequest(BaseModel):
+    spiceLevel: Literal['any', 'non_spicy', 'spicy'] = 'any'
     ingredients: list[str] = Field(default_factory=list)
     dietType: str | None = None
     ageGroup: str | None = None

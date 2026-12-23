@@ -318,6 +318,31 @@ SEED_RECIPES = [
 ]
 
 
+# Simple pantry dishes also support the offline discovery path.
+SEED_RECIPES.extend([
+    {
+        "id": "recipe-tomato-rice", "title": "Tomato Rice", "description": "A one-pot rice dish with softened tomatoes and onion.",
+        "category": "Lunch", "cook_time_minutes": 30, "servings": 2, "difficulty": "Easy",
+        "diet_type": "veg", "age_group": "all", "is_popular": 0, "video_id": None, "image_url": None,
+        "ingredients": [("ing-rice", "Rice", "1", "cup"), ("ing-tomato", "Tomato", "2", None),
+                        ("ing-onion", "Onion", "1", None), ("ing-oil", "Cooking oil", "1", "tbsp"),
+                        ("ing-salt", "Salt", "to taste", None)],
+        "steps": [(1, "Rinse the rice. Dice the onion and tomatoes. Soften the onion in oil, then stir in the tomatoes and salt.", 8),
+                  (2, "Add the rice and 1¾ cups water. Bring to a boil, cover, and cook on low until the water is absorbed and the rice is tender.", 17),
+                  (3, "Turn off the heat. Rest covered, then fluff with a fork.", 5)],
+    },
+    {
+        "id": "recipe-onion-omelette", "title": "Onion Omelette", "description": "A folded egg omelette with gently cooked onion.",
+        "category": "Breakfast", "cook_time_minutes": 10, "servings": 1, "difficulty": "Easy",
+        "diet_type": "non_veg", "age_group": "all", "is_popular": 0, "video_id": None, "image_url": None,
+        "ingredients": [("ing-egg", "Egg", "2", None), ("ing-onion", "Onion", "½", None),
+                        ("ing-oil", "Cooking oil", "1", "tsp"), ("ing-salt", "Salt", "1", "pinch")],
+        "steps": [(1, "Dice the onion finely. Heat the oil over medium heat and soften the onion.", 5),
+                  (2, "Beat the eggs with salt and pour over the onion. Lower the heat, lift the edges to distribute the egg, and cook until fully set. Fold and serve.", 5)],
+    },
+])
+
+
 def seed_database(db_path: Path | None = None) -> None:
     """Populate initial ingredients, recipes, and a demo user without duplicating records."""
     with db_session(db_path) as conn:
@@ -424,3 +449,12 @@ def seed_database(db_path: Path | None = None) -> None:
                         None,
                     ),
                 )
+
+        # Verified publisher tutorials are available if live search is unavailable.
+        conn.executemany(
+            "INSERT OR IGNORE INTO videos (id, recipe_id, title, youtube_video_id, channel_name) VALUES (?, ?, ?, ?, ?)",
+            [
+                ("video-tomato-rice", "recipe-tomato-rice", "How to Make Tomato Rice", "eXGgrhtql1A", "Hebbars Kitchen"),
+                ("video-onion-omelette", "recipe-onion-omelette", "Onion Omelette Recipe", "Yp_16bWzNYs", "Rekha Aduge"),
+            ],
+        )

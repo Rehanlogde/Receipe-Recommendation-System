@@ -59,6 +59,10 @@ def get_current_user(
     return user
 
 
+def optional_user(credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme)) -> UserResponse | None:
+    return get_current_user(credentials) if credentials is not None else None
+
+
 @router.post("/signup", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
 def signup(payload: SignUpRequest) -> AuthResponse:
     return register_user(payload)

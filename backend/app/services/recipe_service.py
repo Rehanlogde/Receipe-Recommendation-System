@@ -183,6 +183,10 @@ def get_popular_recipes(
 
 def get_recipe_by_id(recipe_id: str) -> RecipeResponse:
     with db_session() as conn:
+        if recipe_id.startswith('gen-'):
+            saved = conn.execute('SELECT recipe_json FROM generated_recipes WHERE id = ?', (recipe_id,)).fetchone()
+            if saved:
+                return RecipeResponse.model_validate_json(saved['recipe_json'])
         row = conn.execute(
             "SELECT * FROM recipes WHERE id = ?",
             (recipe_id,),

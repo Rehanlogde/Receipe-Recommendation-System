@@ -3,6 +3,8 @@ import re
 import uuid
 
 from app.core.config import settings
+from app.schemas.discovery import DiscoveryRequest
+from app.services.discovery import discover
 from app.schemas.recipe import (
     CookingStepSchema,
     GenerateRecipeRequest,
@@ -140,11 +142,27 @@ class RuleBasedRecipeGenerator(BaseRecipeGenerator):
         )
 
 
-def get_recipe_generator() -> BaseRecipeGenerator:
-    """
-    Factory for recipe generation.
-    Future extension: check settings.genai_provider and API keys here to return
-    a GeminiRecipeGenerator or OpenAIRecipeGenerator when configured.
-    """
-    _ = settings.genai_provider
+class GeminiRecipeGenerator(BaseRecipeGenerator):
+    def generate(self, request: GenerateRecipeRequest) -> GenerateRecipeResponse:
+        names = [_clean_name(item) for item in request.ingredients if item.strip()]
+        diet = (request.dietType or "any").lower().replace("-", "_")
+        if diet in ("nonveg", "non vegetarian"):
+            diet = "non_veg"
+        if diet == "vegetarian":
+            diet = "veg"
+        group = (request.ageGroup or "all").lower()
+        query = f"Make a {request.category or 'meal'}" + (" using " + ", ".join(names) if names else "")
+        ideas = discover(DiscoveryRequest(text=query, intent="prompt", ingredients=names,
+                         servings=request.servings, dietType=diet if diet in ("veg", "non_veg") else "any",
+                         ageGroup=group if group in ("adult", "child", "senior") else "all",
+                         spiceLevel=request.spiceLevel))
+        if ideas.source == "gemini" and ideas.recipes:
+            return GenerateRecipeResponse(recipe=ideas.recipes[0], generatedBy="gemini",
+                                          isAiGenerated=True, notice="Generated with Gemini.")
+        return RuleBasedRecipeGenerator().generate(request)
+
+
+def get_recipe_generator(*, allow_gemini: bool = True) -> BaseRecipeGenerator:
+    if allow_gemini and settings.genai_provider == "gemini" and settings.gemini_api_key:
+        return GeminiRecipeGenerator()
     return RuleBasedRecipeGenerator()

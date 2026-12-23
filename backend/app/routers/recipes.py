@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
+
+from app.routers.auth import get_current_user, optional_user
+from app.schemas.auth import UserResponse
 
 from app.schemas.recipe import (
     GenerateRecipeRequest,
@@ -6,6 +9,8 @@ from app.schemas.recipe import (
     RecipeResponse,
     RecommendRecipesRequest,
 )
+from app.schemas.discovery import DiscoveryRequest, DiscoveryResponse
+from app.services.discovery import discover
 from app.schemas.video import VideoResponse
 from app.services.recipe_generator import get_recipe_generator
 from app.services.recipe_service import (
@@ -84,9 +89,14 @@ def recommend_post(payload: RecommendRecipesRequest) -> list[RecipeResponse]:
 
 
 @router.post("/generate", response_model=GenerateRecipeResponse)
-def generate_recipe(payload: GenerateRecipeRequest) -> GenerateRecipeResponse:
-    generator = get_recipe_generator()
+def generate_recipe(payload: GenerateRecipeRequest, user: UserResponse | None = Depends(optional_user)) -> GenerateRecipeResponse:
+    generator = get_recipe_generator(allow_gemini=user is not None)
     return generator.generate(payload)
+
+
+@router.post("/discover", response_model=DiscoveryResponse, dependencies=[Depends(get_current_user)])
+def discover_recipes(payload: DiscoveryRequest) -> DiscoveryResponse:
+    return discover(payload)
 
 
 @router.get("/{recipe_id}", response_model=RecipeResponse)
@@ -95,5 +105,5 @@ def get_recipe(recipe_id: str) -> RecipeResponse:
 
 
 @router.get("/{recipe_id}/video", response_model=VideoResponse)
-def get_recipe_video(recipe_id: str) -> VideoResponse:
-    return get_video_for_recipe(recipe_id)
+def get_recipe_video(recipe_id: str, user: UserResponse | None = Depends(optional_user)) -> VideoResponse:
+    return get_video_for_recipe(recipe_id, allow_lookup=user is not None)

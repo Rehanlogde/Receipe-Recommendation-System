@@ -6,8 +6,9 @@ Lightweight FastAPI + SQLite backend designed for the Recipe Guide Flutter app.
 - **Authentication**: User signup, login, bcrypt password hashing, JWT tokens, `/api/auth/me`, and an honest demo-mode `/api/auth/forgot-password` endpoint.
 - **SQLite Database**: Auto-initialized on startup (`recipe_app.db`) with idempotent seeding of ingredients, vegetarian & non-vegetarian recipes, and age-group tags (`all`, `child`, `adult`, `senior`).
 - **Ingredients & Recommendations**: List/search ingredients, filter recipes (`dietType`, `ageGroup`, `category`, `difficulty`, `maxCookTime`), and rank recommendations by matched ingredients (including `custom-*` and plain-name ingredients).
-- **Rule-Based Recipe Generation Fallback**: `POST /api/recipes/generate` generates a structured recipe from available ingredients using deterministic rules. Structured with `BaseRecipeGenerator` so a real GenAI provider (Gemini/OpenAI) can be wired in later when an API key is configured.
-- **YouTube Video Links**: `GET /api/recipes/{id}/video` returns verified YouTube video IDs when present in the database, or a deterministic YouTube search URL (`isSearchFallback: true`) without inventing fake video IDs.
+- `POST /api/recipes/discover` accepts a pantry, dish or cooking request with age, diet and heat filters. Gemini results are validated and saved for cooking mode and favorites. The response identifies local cookbook matches when Gemini is unavailable.
+- `POST /api/recipes/generate` retains the single-recipe response for existing clients.
+- `GET /api/recipes/{id}/video` uses a cached tutorial or a grounded Gemini lookup verified through YouTube oEmbed. The response marks a YouTube search with `isSearchFallback` when a direct tutorial is unavailable.
 - **Speech-to-Action**: `POST /api/voice/action` parses voice transcripts into structured app actions and spoken feedback.
 
 ## Windows PowerShell Setup & Run
@@ -15,7 +16,7 @@ Lightweight FastAPI + SQLite backend designed for the Recipe Guide Flutter app.
 Navigate to the `backend` folder:
 
 ```powershell
-cd Y:\FlutterProjects\recipe_app\backend
+cd backend
 ```
 
 1. **Create and activate a virtual environment** (Python 3.14):
@@ -35,7 +36,7 @@ pip install -r requirements.txt
 3. **Configure environment variables** (optional for local demo; defaults work out of the box):
 
 ```powershell
-Copy-Item .env.example .env
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
 4. **Initialize & seed the database** (also runs automatically on server startup):

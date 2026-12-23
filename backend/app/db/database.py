@@ -84,6 +84,18 @@ def init_db(db_path: Path | None = None) -> None:
                 FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS generated_recipes (
+                id TEXT PRIMARY KEY,
+                recipe_json TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS tutorial_cache (
+                recipe_id TEXT PRIMARY KEY,
+                video_id TEXT NOT NULL,
+                title TEXT NOT NULL,
+                channel TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS videos (
                 id TEXT PRIMARY KEY,
                 recipe_id TEXT NOT NULL UNIQUE,

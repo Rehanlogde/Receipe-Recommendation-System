@@ -30,6 +30,7 @@ class Settings:
 
     genai_provider: str = os.getenv("GENAI_PROVIDER", "none")
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
     openai_api_key: str = os.getenv("OPENAI_API_KEY", "")
     youtube_api_key: str = os.getenv("YOUTUBE_API_KEY", "")
 
